@@ -5,7 +5,7 @@ use crate::daylight_generated::daylight::common::{self};
 use crate::daylight_generated::daylight::html;
 use crate::errors::{FatalError, NonFatalError};
 use crate::languages;
-use crate::processors::{HtmlProcessor, Processor, SpansProcessor};
+use crate::processors::{HtmlProcessor, Processor, SpansProcessor, Outcome};
 
 use axum::{
     body::Bytes,
@@ -80,9 +80,6 @@ pub async fn generic_handler<P: Processor>(
     let files = request.files().unwrap_or_default();
     tracing::Span::current().record("num_files", files.len());
     tracing::Span::current().record("timeout_ms", timeout_ms);
-    if files.is_empty() {
-        return P::build_response(vec![]);
-    }
 
     // This is the heart of the app: efficiently enqueuing concurrent highlighting requests,
     // propagating cancellation signals, and returning them in a stream, without
@@ -102,11 +99,11 @@ pub async fn generic_handler<P: Processor>(
                     match prepare_file_contents(&file, body, filename.clone(), &mut language_ptr) {
                         Ok(ok) => ok,
                         Err(reason) => {
-                            return crate::processors::Outcome::failure(ident, filename, language_ptr, reason);
+                            return Outcome::failure(ident, filename, language_ptr, reason);
                         }
                     };
                 let Some(language) = language_ptr else {
-                    return crate::processors::Outcome::failure(ident, filename, None, NonFatalError::InvalidLanguage);
+                    return Outcome::failure(ident, filename, None, NonFatalError::InvalidLanguage);
                 };
 
                 // Clones are needed for error handling paths (but are cheap, because these are Arcs).
@@ -130,7 +127,7 @@ pub async fn generic_handler<P: Processor>(
                     // Thread-join errors are unlikely but possible
                     t.map_err(NonFatalError::from).unwrap_or_else(|reason| {
                         tracing::warn!("Join error encountered, this is upsetting: {reason}");
-                        crate::processors::Outcome::failure(ident, filename_for_join_error, Some(language), reason)
+                        Outcome::failure(ident, filename_for_join_error, Some(language), reason)
                     })
                 });
 
@@ -141,7 +138,7 @@ pub async fn generic_handler<P: Processor>(
                         // Timeout occurred - set the cancellation flag so inflight tree-sitter-side tasks
                         // know that they should cancel and return.
                         cancellation_flag_for_timeout.store(1, Ordering::SeqCst);
-                        crate::processors::Outcome::failure(ident, filename_for_timeout, language_ptr, NonFatalError::TimedOut)
+                        Outcome::failure(ident, filename_for_timeout, language_ptr, NonFatalError::TimedOut)
                     })
             }
         })
