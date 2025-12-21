@@ -5,7 +5,7 @@ use crate::daylight_generated::daylight::common::{self};
 use crate::daylight_generated::daylight::html;
 use crate::errors::{FatalError, NonFatalError};
 use crate::languages;
-use crate::processors::{HtmlProcessor, Processor, SpansProcessor, Outcome};
+use crate::processors::{HtmlProcessor, Processor, SpansProcessor, AnsiProcessor, Outcome};
 
 use axum::{
     body::Bytes,
@@ -209,6 +209,7 @@ pub fn router(default_per_file_timeout: Duration, max_per_file_timeout: Duration
     Router::new()
         .route("/v1/html", post(generic_handler::<HtmlProcessor>))
         .route("/v1/spans", post(generic_handler::<SpansProcessor>))
+        .route("/v1/ansi", post(generic_handler::<AnsiProcessor>))
         .route("/health", get("ok"))
         .layer(layer)
         .with_state(state)

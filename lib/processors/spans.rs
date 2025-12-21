@@ -17,7 +17,7 @@ use super::{Outcome, Processor};
 /// Spans processor that returns numeric highlight span information.
 pub struct SpansProcessor;
 
-struct Span {
+pub struct Span {
     name_index: usize,
     start: usize,
     end: usize
@@ -57,7 +57,7 @@ impl Processor for SpansProcessor {
                 }
             };
 
-            let mut spans: Vec<(usize, usize, usize)> = vec![];
+            let mut spans = vec![];
             let mut active_index: Option<usize> = None;
             use ts::HighlightEvent;
             for item in iter {

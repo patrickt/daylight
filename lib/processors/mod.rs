@@ -3,8 +3,9 @@ mod spans;
 mod ansi;
 
 pub use html::HtmlProcessor;
-use opentelemetry::trace::Status;
 pub use spans::SpansProcessor;
+pub use ansi::AnsiProcessor;
+use opentelemetry::trace::Status;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use std::sync::Arc;
