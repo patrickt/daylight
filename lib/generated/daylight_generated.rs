@@ -594,8 +594,7 @@ impl core::fmt::Debug for Request<'_> {
 pub enum ResponseOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
-/// A response containing either highlighted documents or failures.
-/// Both documents and failures can appear in any order, regardless of how they were ordered in the request.
+/// A response containing highlighted documents.
 pub struct Response<'a> {
   pub _tab: flatbuffers::Table<'a>,
 }
@@ -756,7 +755,7 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<super::common::Language>(Document::VT_LANGUAGE, Some(super::common::Language::Unspecified)).unwrap()}
   }
-  /// Lines of HTML. If `error_code` is not NoError, this will be empty.
+  /// Lines of HTML. If this operation errored, this may be empty, but this is not guaranteed.
   #[inline]
   pub fn lines(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>> {
     // Safety:
@@ -875,6 +874,564 @@ pub mod spans {
 pub enum RequestOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
+/// A request to highlight documents returning only byte spans and the class
+/// of the captured highlighting group.
+pub struct Request<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for Request<'a> {
+  type Inner = Request<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> Request<'a> {
+  pub const VT_FILES: flatbuffers::VOffsetT = 4;
+  pub const VT_TIMEOUT_MS: flatbuffers::VOffsetT = 6;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    Request { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args RequestArgs<'args>
+  ) -> flatbuffers::WIPOffset<Request<'bldr>> {
+    let mut builder = RequestBuilder::new(_fbb);
+    builder.add_timeout_ms(args.timeout_ms);
+    if let Some(x) = args.files { builder.add_files(x); }
+    builder.finish()
+  }
+
+
+  #[inline]
+  pub fn files(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<super::common::File<'a>>>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<super::common::File>>>>(Request::VT_FILES, None)}
+  }
+  #[inline]
+  pub fn timeout_ms(&self) -> u64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u64>(Request::VT_TIMEOUT_MS, Some(0)).unwrap()}
+  }
+}
+
+impl flatbuffers::Verifiable for Request<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<super::common::File>>>>("files", Self::VT_FILES, false)?
+     .visit_field::<u64>("timeout_ms", Self::VT_TIMEOUT_MS, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct RequestArgs<'a> {
+    pub files: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<super::common::File<'a>>>>>,
+    pub timeout_ms: u64,
+}
+impl<'a> Default for RequestArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    RequestArgs {
+      files: None,
+      timeout_ms: 0,
+    }
+  }
+}
+
+pub struct RequestBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> RequestBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_files(&mut self, files: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<super::common::File<'b >>>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Request::VT_FILES, files);
+  }
+  #[inline]
+  pub fn add_timeout_ms(&mut self, timeout_ms: u64) {
+    self.fbb_.push_slot::<u64>(Request::VT_TIMEOUT_MS, timeout_ms, 0);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> RequestBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    RequestBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<Request<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for Request<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("Request");
+      ds.field("files", &self.files());
+      ds.field("timeout_ms", &self.timeout_ms());
+      ds.finish()
+  }
+}
+pub enum ResponseOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+/// A response containing highlighted documents and capture name information.
+pub struct Response<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for Response<'a> {
+  type Inner = Response<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> Response<'a> {
+  pub const VT_HIGHLIGHT_NAMES: flatbuffers::VOffsetT = 4;
+  pub const VT_DOCUMENTS: flatbuffers::VOffsetT = 6;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    Response { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args ResponseArgs<'args>
+  ) -> flatbuffers::WIPOffset<Response<'bldr>> {
+    let mut builder = ResponseBuilder::new(_fbb);
+    if let Some(x) = args.documents { builder.add_documents(x); }
+    if let Some(x) = args.highlight_names { builder.add_highlight_names(x); }
+    builder.finish()
+  }
+
+
+  /// The list of configured highlight captures to which this response's
+  /// documents refer. The right for the members of this list to change
+  /// is explicitly reserved.
+  #[inline]
+  pub fn highlight_names(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>(Response::VT_HIGHLIGHT_NAMES, None)}
+  }
+  /// The documents that were highlighted.
+  #[inline]
+  pub fn documents(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Document<'a>>>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Document>>>>(Response::VT_DOCUMENTS, None)}
+  }
+}
+
+impl flatbuffers::Verifiable for Response<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<&'_ str>>>>("highlight_names", Self::VT_HIGHLIGHT_NAMES, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<Document>>>>("documents", Self::VT_DOCUMENTS, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct ResponseArgs<'a> {
+    pub highlight_names: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>,
+    pub documents: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Document<'a>>>>>,
+}
+impl<'a> Default for ResponseArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    ResponseArgs {
+      highlight_names: None,
+      documents: None,
+    }
+  }
+}
+
+pub struct ResponseBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> ResponseBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_highlight_names(&mut self, highlight_names: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<&'b  str>>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Response::VT_HIGHLIGHT_NAMES, highlight_names);
+  }
+  #[inline]
+  pub fn add_documents(&mut self, documents: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<Document<'b >>>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Response::VT_DOCUMENTS, documents);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> ResponseBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    ResponseBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<Response<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for Response<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("Response");
+      ds.field("highlight_names", &self.highlight_names());
+      ds.field("documents", &self.documents());
+      ds.finish()
+  }
+}
+pub enum SpanOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+/// Range and highlight-capture information about a particular identifier.
+pub struct Span<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for Span<'a> {
+  type Inner = Span<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> Span<'a> {
+  pub const VT_INDEX: flatbuffers::VOffsetT = 4;
+  pub const VT_START: flatbuffers::VOffsetT = 6;
+  pub const VT_END: flatbuffers::VOffsetT = 8;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    Span { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args SpanArgs
+  ) -> flatbuffers::WIPOffset<Span<'bldr>> {
+    let mut builder = SpanBuilder::new(_fbb);
+    builder.add_end(args.end);
+    builder.add_start(args.start);
+    builder.add_index(args.index);
+    builder.finish()
+  }
+
+
+  /// An offset into the `highlight_names` array in the Response in which
+  /// this span is present.
+  #[inline]
+  pub fn index(&self) -> u16 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u16>(Span::VT_INDEX, Some(0)).unwrap()}
+  }
+  /// The start of this highlight, as an offset into its UTF-8 source.
+  #[inline]
+  pub fn start(&self) -> u64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u64>(Span::VT_START, Some(0)).unwrap()}
+  }
+  /// The end of this highlight, as an offset into its UTF-8 source.
+  #[inline]
+  pub fn end(&self) -> u64 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u64>(Span::VT_END, Some(0)).unwrap()}
+  }
+}
+
+impl flatbuffers::Verifiable for Span<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<u16>("index", Self::VT_INDEX, false)?
+     .visit_field::<u64>("start", Self::VT_START, false)?
+     .visit_field::<u64>("end", Self::VT_END, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct SpanArgs {
+    pub index: u16,
+    pub start: u64,
+    pub end: u64,
+}
+impl<'a> Default for SpanArgs {
+  #[inline]
+  fn default() -> Self {
+    SpanArgs {
+      index: 0,
+      start: 0,
+      end: 0,
+    }
+  }
+}
+
+pub struct SpanBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> SpanBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_index(&mut self, index: u16) {
+    self.fbb_.push_slot::<u16>(Span::VT_INDEX, index, 0);
+  }
+  #[inline]
+  pub fn add_start(&mut self, start: u64) {
+    self.fbb_.push_slot::<u64>(Span::VT_START, start, 0);
+  }
+  #[inline]
+  pub fn add_end(&mut self, end: u64) {
+    self.fbb_.push_slot::<u64>(Span::VT_END, end, 0);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> SpanBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    SpanBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<Span<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for Span<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("Span");
+      ds.field("index", &self.index());
+      ds.field("start", &self.start());
+      ds.field("end", &self.end());
+      ds.finish()
+  }
+}
+pub enum DocumentOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+/// A document for span-based highlighting.
+pub struct Document<'a> {
+  pub _tab: flatbuffers::Table<'a>,
+}
+
+impl<'a> flatbuffers::Follow<'a> for Document<'a> {
+  type Inner = Document<'a>;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
+  }
+}
+
+impl<'a> Document<'a> {
+  pub const VT_IDENT: flatbuffers::VOffsetT = 4;
+  pub const VT_FILENAME: flatbuffers::VOffsetT = 6;
+  pub const VT_LANGUAGE: flatbuffers::VOffsetT = 8;
+  pub const VT_SPANS: flatbuffers::VOffsetT = 10;
+  pub const VT_ERROR_CODE: flatbuffers::VOffsetT = 12;
+
+  #[inline]
+  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
+    Document { _tab: table }
+  }
+  #[allow(unused_mut)]
+  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
+    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
+    args: &'args DocumentArgs<'args>
+  ) -> flatbuffers::WIPOffset<Document<'bldr>> {
+    let mut builder = DocumentBuilder::new(_fbb);
+    if let Some(x) = args.spans { builder.add_spans(x); }
+    if let Some(x) = args.filename { builder.add_filename(x); }
+    builder.add_language(args.language);
+    builder.add_ident(args.ident);
+    builder.add_error_code(args.error_code);
+    builder.finish()
+  }
+
+
+  /// A unique numeric identifier used to correlate files in a request with files in a response.
+  /// Often this will be an array index. If two files are passed with the same ident, the behavior
+  /// is undefined. Invariant: for each file in a request, there will be either a Document or a Failure
+  /// with that ident.
+  #[inline]
+  pub fn ident(&self) -> u16 {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<u16>(Document::VT_IDENT, Some(0)).unwrap()}
+  }
+  /// An optional filename for this file.
+  #[inline]
+  pub fn filename(&self) -> Option<&'a str> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(Document::VT_FILENAME, None)}
+  }
+  /// The language used to parse and highlight this file.
+  #[inline]
+  pub fn language(&self) -> super::common::Language {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<super::common::Language>(Document::VT_LANGUAGE, Some(super::common::Language::Unspecified)).unwrap()}
+  }
+  /// The occurrences of highlighting within the passed document.
+  #[inline]
+  pub fn spans(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span<'a>>>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span>>>>(Document::VT_SPANS, None)}
+  }
+  /// The error associated with this document,
+  #[inline]
+  pub fn error_code(&self) -> super::common::ErrorCode {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<super::common::ErrorCode>(Document::VT_ERROR_CODE, Some(super::common::ErrorCode::NoError)).unwrap()}
+  }
+}
+
+impl flatbuffers::Verifiable for Document<'_> {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.visit_table(pos)?
+     .visit_field::<u16>("ident", Self::VT_IDENT, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("filename", Self::VT_FILENAME, false)?
+     .visit_field::<super::common::Language>("language", Self::VT_LANGUAGE, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<Span>>>>("spans", Self::VT_SPANS, false)?
+     .visit_field::<super::common::ErrorCode>("error_code", Self::VT_ERROR_CODE, false)?
+     .finish();
+    Ok(())
+  }
+}
+pub struct DocumentArgs<'a> {
+    pub ident: u16,
+    pub filename: Option<flatbuffers::WIPOffset<&'a str>>,
+    pub language: super::common::Language,
+    pub spans: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span<'a>>>>>,
+    pub error_code: super::common::ErrorCode,
+}
+impl<'a> Default for DocumentArgs<'a> {
+  #[inline]
+  fn default() -> Self {
+    DocumentArgs {
+      ident: 0,
+      filename: None,
+      language: super::common::Language::Unspecified,
+      spans: None,
+      error_code: super::common::ErrorCode::NoError,
+    }
+  }
+}
+
+pub struct DocumentBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
+  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
+  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
+}
+impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DocumentBuilder<'a, 'b, A> {
+  #[inline]
+  pub fn add_ident(&mut self, ident: u16) {
+    self.fbb_.push_slot::<u16>(Document::VT_IDENT, ident, 0);
+  }
+  #[inline]
+  pub fn add_filename(&mut self, filename: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Document::VT_FILENAME, filename);
+  }
+  #[inline]
+  pub fn add_language(&mut self, language: super::common::Language) {
+    self.fbb_.push_slot::<super::common::Language>(Document::VT_LANGUAGE, language, super::common::Language::Unspecified);
+  }
+  #[inline]
+  pub fn add_spans(&mut self, spans: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<Span<'b >>>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Document::VT_SPANS, spans);
+  }
+  #[inline]
+  pub fn add_error_code(&mut self, error_code: super::common::ErrorCode) {
+    self.fbb_.push_slot::<super::common::ErrorCode>(Document::VT_ERROR_CODE, error_code, super::common::ErrorCode::NoError);
+  }
+  #[inline]
+  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DocumentBuilder<'a, 'b, A> {
+    let start = _fbb.start_table();
+    DocumentBuilder {
+      fbb_: _fbb,
+      start_: start,
+    }
+  }
+  #[inline]
+  pub fn finish(self) -> flatbuffers::WIPOffset<Document<'a>> {
+    let o = self.fbb_.end_table(self.start_);
+    flatbuffers::WIPOffset::new(o.value())
+  }
+}
+
+impl core::fmt::Debug for Document<'_> {
+  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    let mut ds = f.debug_struct("Document");
+      ds.field("ident", &self.ident());
+      ds.field("filename", &self.filename());
+      ds.field("language", &self.language());
+      ds.field("spans", &self.spans());
+      ds.field("error_code", &self.error_code());
+      ds.finish()
+  }
+}
+}  // pub mod spans
+
+#[allow(unused_imports, dead_code)]
+pub mod ansi {
+
+  use core::mem;
+  use core::cmp::Ordering;
+
+  extern crate flatbuffers;
+  use self::flatbuffers::{EndianScalar, Follow};
+
+pub enum RequestOffset {}
+#[derive(Copy, Clone, PartialEq)]
+
+/// A request to highlight documents returning only byte spans and the class
+/// of the captured highlighting group.
 pub struct Request<'a> {
   pub _tab: flatbuffers::Table<'a>,
 }
@@ -1002,8 +1559,7 @@ impl<'a> flatbuffers::Follow<'a> for Response<'a> {
 }
 
 impl<'a> Response<'a> {
-  pub const VT_HIGHLIGHT_NAMES: flatbuffers::VOffsetT = 4;
-  pub const VT_DOCUMENTS: flatbuffers::VOffsetT = 6;
+  pub const VT_DOCUMENTS: flatbuffers::VOffsetT = 4;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -1016,18 +1572,10 @@ impl<'a> Response<'a> {
   ) -> flatbuffers::WIPOffset<Response<'bldr>> {
     let mut builder = ResponseBuilder::new(_fbb);
     if let Some(x) = args.documents { builder.add_documents(x); }
-    if let Some(x) = args.highlight_names { builder.add_highlight_names(x); }
     builder.finish()
   }
 
 
-  #[inline]
-  pub fn highlight_names(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>> {
-    // Safety:
-    // Created from valid Table for this object
-    // which contains a valid value in this slot
-    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>(Response::VT_HIGHLIGHT_NAMES, None)}
-  }
   #[inline]
   pub fn documents(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Document<'a>>>> {
     // Safety:
@@ -1044,21 +1592,18 @@ impl flatbuffers::Verifiable for Response<'_> {
   ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
     use self::flatbuffers::Verifiable;
     v.visit_table(pos)?
-     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<&'_ str>>>>("highlight_names", Self::VT_HIGHLIGHT_NAMES, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<Document>>>>("documents", Self::VT_DOCUMENTS, false)?
      .finish();
     Ok(())
   }
 }
 pub struct ResponseArgs<'a> {
-    pub highlight_names: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<&'a str>>>>,
     pub documents: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Document<'a>>>>>,
 }
 impl<'a> Default for ResponseArgs<'a> {
   #[inline]
   fn default() -> Self {
     ResponseArgs {
-      highlight_names: None,
       documents: None,
     }
   }
@@ -1069,10 +1614,6 @@ pub struct ResponseBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
   start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
 }
 impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> ResponseBuilder<'a, 'b, A> {
-  #[inline]
-  pub fn add_highlight_names(&mut self, highlight_names: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<&'b  str>>>) {
-    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Response::VT_HIGHLIGHT_NAMES, highlight_names);
-  }
   #[inline]
   pub fn add_documents(&mut self, documents: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<Document<'b >>>>) {
     self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Response::VT_DOCUMENTS, documents);
@@ -1095,145 +1636,14 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> ResponseBuilder<'a, 'b, A> {
 impl core::fmt::Debug for Response<'_> {
   fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
     let mut ds = f.debug_struct("Response");
-      ds.field("highlight_names", &self.highlight_names());
       ds.field("documents", &self.documents());
-      ds.finish()
-  }
-}
-pub enum SpanOffset {}
-#[derive(Copy, Clone, PartialEq)]
-
-pub struct Span<'a> {
-  pub _tab: flatbuffers::Table<'a>,
-}
-
-impl<'a> flatbuffers::Follow<'a> for Span<'a> {
-  type Inner = Span<'a>;
-  #[inline]
-  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
-    Self { _tab: unsafe { flatbuffers::Table::new(buf, loc) } }
-  }
-}
-
-impl<'a> Span<'a> {
-  pub const VT_INDEX: flatbuffers::VOffsetT = 4;
-  pub const VT_START: flatbuffers::VOffsetT = 6;
-  pub const VT_END: flatbuffers::VOffsetT = 8;
-
-  #[inline]
-  pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
-    Span { _tab: table }
-  }
-  #[allow(unused_mut)]
-  pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: flatbuffers::Allocator + 'bldr>(
-    _fbb: &'mut_bldr mut flatbuffers::FlatBufferBuilder<'bldr, A>,
-    args: &'args SpanArgs
-  ) -> flatbuffers::WIPOffset<Span<'bldr>> {
-    let mut builder = SpanBuilder::new(_fbb);
-    builder.add_end(args.end);
-    builder.add_start(args.start);
-    builder.add_index(args.index);
-    builder.finish()
-  }
-
-
-  #[inline]
-  pub fn index(&self) -> u16 {
-    // Safety:
-    // Created from valid Table for this object
-    // which contains a valid value in this slot
-    unsafe { self._tab.get::<u16>(Span::VT_INDEX, Some(0)).unwrap()}
-  }
-  #[inline]
-  pub fn start(&self) -> u64 {
-    // Safety:
-    // Created from valid Table for this object
-    // which contains a valid value in this slot
-    unsafe { self._tab.get::<u64>(Span::VT_START, Some(0)).unwrap()}
-  }
-  #[inline]
-  pub fn end(&self) -> u64 {
-    // Safety:
-    // Created from valid Table for this object
-    // which contains a valid value in this slot
-    unsafe { self._tab.get::<u64>(Span::VT_END, Some(0)).unwrap()}
-  }
-}
-
-impl flatbuffers::Verifiable for Span<'_> {
-  #[inline]
-  fn run_verifier(
-    v: &mut flatbuffers::Verifier, pos: usize
-  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
-    use self::flatbuffers::Verifiable;
-    v.visit_table(pos)?
-     .visit_field::<u16>("index", Self::VT_INDEX, false)?
-     .visit_field::<u64>("start", Self::VT_START, false)?
-     .visit_field::<u64>("end", Self::VT_END, false)?
-     .finish();
-    Ok(())
-  }
-}
-pub struct SpanArgs {
-    pub index: u16,
-    pub start: u64,
-    pub end: u64,
-}
-impl<'a> Default for SpanArgs {
-  #[inline]
-  fn default() -> Self {
-    SpanArgs {
-      index: 0,
-      start: 0,
-      end: 0,
-    }
-  }
-}
-
-pub struct SpanBuilder<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> {
-  fbb_: &'b mut flatbuffers::FlatBufferBuilder<'a, A>,
-  start_: flatbuffers::WIPOffset<flatbuffers::TableUnfinishedWIPOffset>,
-}
-impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> SpanBuilder<'a, 'b, A> {
-  #[inline]
-  pub fn add_index(&mut self, index: u16) {
-    self.fbb_.push_slot::<u16>(Span::VT_INDEX, index, 0);
-  }
-  #[inline]
-  pub fn add_start(&mut self, start: u64) {
-    self.fbb_.push_slot::<u64>(Span::VT_START, start, 0);
-  }
-  #[inline]
-  pub fn add_end(&mut self, end: u64) {
-    self.fbb_.push_slot::<u64>(Span::VT_END, end, 0);
-  }
-  #[inline]
-  pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> SpanBuilder<'a, 'b, A> {
-    let start = _fbb.start_table();
-    SpanBuilder {
-      fbb_: _fbb,
-      start_: start,
-    }
-  }
-  #[inline]
-  pub fn finish(self) -> flatbuffers::WIPOffset<Span<'a>> {
-    let o = self.fbb_.end_table(self.start_);
-    flatbuffers::WIPOffset::new(o.value())
-  }
-}
-
-impl core::fmt::Debug for Span<'_> {
-  fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-    let mut ds = f.debug_struct("Span");
-      ds.field("index", &self.index());
-      ds.field("start", &self.start());
-      ds.field("end", &self.end());
       ds.finish()
   }
 }
 pub enum DocumentOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
+/// A document for span-based highlighting.
 pub struct Document<'a> {
   pub _tab: flatbuffers::Table<'a>,
 }
@@ -1250,7 +1660,7 @@ impl<'a> Document<'a> {
   pub const VT_IDENT: flatbuffers::VOffsetT = 4;
   pub const VT_FILENAME: flatbuffers::VOffsetT = 6;
   pub const VT_LANGUAGE: flatbuffers::VOffsetT = 8;
-  pub const VT_SPANS: flatbuffers::VOffsetT = 10;
+  pub const VT_CONTENTS: flatbuffers::VOffsetT = 10;
   pub const VT_ERROR_CODE: flatbuffers::VOffsetT = 12;
 
   #[inline]
@@ -1263,7 +1673,7 @@ impl<'a> Document<'a> {
     args: &'args DocumentArgs<'args>
   ) -> flatbuffers::WIPOffset<Document<'bldr>> {
     let mut builder = DocumentBuilder::new(_fbb);
-    if let Some(x) = args.spans { builder.add_spans(x); }
+    if let Some(x) = args.contents { builder.add_contents(x); }
     if let Some(x) = args.filename { builder.add_filename(x); }
     builder.add_language(args.language);
     builder.add_ident(args.ident);
@@ -1272,6 +1682,10 @@ impl<'a> Document<'a> {
   }
 
 
+  /// A unique numeric identifier used to correlate files in a request with files in a response.
+  /// Often this will be an array index. If two files are passed with the same ident, the behavior
+  /// is undefined. Invariant: for each file in a request, there will be either a Document or a Failure
+  /// with that ident.
   #[inline]
   pub fn ident(&self) -> u16 {
     // Safety:
@@ -1279,6 +1693,7 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<u16>(Document::VT_IDENT, Some(0)).unwrap()}
   }
+  /// An optional filename for this file.
   #[inline]
   pub fn filename(&self) -> Option<&'a str> {
     // Safety:
@@ -1286,6 +1701,7 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(Document::VT_FILENAME, None)}
   }
+  /// The language used to parse and highlight this file.
   #[inline]
   pub fn language(&self) -> super::common::Language {
     // Safety:
@@ -1293,13 +1709,15 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<super::common::Language>(Document::VT_LANGUAGE, Some(super::common::Language::Unspecified)).unwrap()}
   }
+  /// The occurrences of highlighting within the passed document.
   #[inline]
-  pub fn spans(&self) -> Option<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span<'a>>>> {
+  pub fn contents(&self) -> Option<&'a str> {
     // Safety:
     // Created from valid Table for this object
     // which contains a valid value in this slot
-    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span>>>>(Document::VT_SPANS, None)}
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<&str>>(Document::VT_CONTENTS, None)}
   }
+  /// The error associated with this document,
   #[inline]
   pub fn error_code(&self) -> super::common::ErrorCode {
     // Safety:
@@ -1319,7 +1737,7 @@ impl flatbuffers::Verifiable for Document<'_> {
      .visit_field::<u16>("ident", Self::VT_IDENT, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<&str>>("filename", Self::VT_FILENAME, false)?
      .visit_field::<super::common::Language>("language", Self::VT_LANGUAGE, false)?
-     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, flatbuffers::ForwardsUOffset<Span>>>>("spans", Self::VT_SPANS, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<&str>>("contents", Self::VT_CONTENTS, false)?
      .visit_field::<super::common::ErrorCode>("error_code", Self::VT_ERROR_CODE, false)?
      .finish();
     Ok(())
@@ -1329,7 +1747,7 @@ pub struct DocumentArgs<'a> {
     pub ident: u16,
     pub filename: Option<flatbuffers::WIPOffset<&'a str>>,
     pub language: super::common::Language,
-    pub spans: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, flatbuffers::ForwardsUOffset<Span<'a>>>>>,
+    pub contents: Option<flatbuffers::WIPOffset<&'a str>>,
     pub error_code: super::common::ErrorCode,
 }
 impl<'a> Default for DocumentArgs<'a> {
@@ -1339,7 +1757,7 @@ impl<'a> Default for DocumentArgs<'a> {
       ident: 0,
       filename: None,
       language: super::common::Language::Unspecified,
-      spans: None,
+      contents: None,
       error_code: super::common::ErrorCode::NoError,
     }
   }
@@ -1363,8 +1781,8 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DocumentBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<super::common::Language>(Document::VT_LANGUAGE, language, super::common::Language::Unspecified);
   }
   #[inline]
-  pub fn add_spans(&mut self, spans: flatbuffers::WIPOffset<flatbuffers::Vector<'b , flatbuffers::ForwardsUOffset<Span<'b >>>>) {
-    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Document::VT_SPANS, spans);
+  pub fn add_contents(&mut self, contents: flatbuffers::WIPOffset<&'b  str>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Document::VT_CONTENTS, contents);
   }
   #[inline]
   pub fn add_error_code(&mut self, error_code: super::common::ErrorCode) {
@@ -1391,11 +1809,11 @@ impl core::fmt::Debug for Document<'_> {
       ds.field("ident", &self.ident());
       ds.field("filename", &self.filename());
       ds.field("language", &self.language());
-      ds.field("spans", &self.spans());
+      ds.field("contents", &self.contents());
       ds.field("error_code", &self.error_code());
       ds.finish()
   }
 }
-}  // pub mod spans
+}  // pub mod ansi
 }  // pub mod daylight
 

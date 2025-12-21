@@ -125,3 +125,33 @@ table Document {
   /// The error associated with this document,
   error_code: daylight.common.ErrorCode;
 }
+
+namespace daylight.ansi;
+
+/// A request to highlight documents returning only byte spans and the class
+/// of the captured highlighting group.
+table Request {
+  files: [daylight.common.File];
+  timeout_ms: uint64;
+}
+
+table Response {
+  documents: [Document];
+}
+
+/// A document for span-based highlighting.
+table Document {
+  /// A unique numeric identifier used to correlate files in a request with files in a response.
+  /// Often this will be an array index. If two files are passed with the same ident, the behavior
+  /// is undefined. Invariant: for each file in a request, there will be either a Document or a Failure
+  /// with that ident.
+  ident: uint16;
+  /// An optional filename for this file.
+  filename: string;
+  /// The language used to parse and highlight this file.
+  language: daylight.common.Language;
+  /// The occurrences of highlighting within the passed document.
+  contents: string;
+  /// The error associated with this document,
+  error_code: daylight.common.ErrorCode;
+}

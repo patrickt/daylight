@@ -1,5 +1,6 @@
 mod html;
 mod spans;
+mod ansi;
 
 pub use html::HtmlProcessor;
 use opentelemetry::trace::Status;
@@ -23,7 +24,7 @@ pub enum Outcome<T> {
         // don't LOVE the Arc but lifetimes become quite difficult without them
         filename: Arc<str>,
         language: languages::SharedConfig,
-        contents: Vec<T>,
+        contents: T,
     },
     Failure {
         ident: u16,

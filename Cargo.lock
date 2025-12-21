@@ -413,6 +413,7 @@ dependencies = [
 name = "daylight"
 version = "0.1.0"
 dependencies = [
+ "anstyle",
  "anyhow",
  "axum 0.7.9",
  "axum-tracing-opentelemetry",

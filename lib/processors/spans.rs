@@ -17,8 +17,14 @@ use super::{Outcome, Processor};
 /// Spans processor that returns numeric highlight span information.
 pub struct SpansProcessor;
 
+struct Span {
+    name_index: usize,
+    start: usize,
+    end: usize
+}
+
 impl Processor for SpansProcessor {
-    type Output = (usize, usize, usize);
+    type Output = Vec<Span>;
 
     fn process(
         ident: u16,
@@ -27,7 +33,7 @@ impl Processor for SpansProcessor {
         contents: Bytes,
         include_injections: bool,
         cancellation_flag: Arc<AtomicUsize>,
-    ) -> Outcome<(usize, usize, usize)> {
+    ) -> Outcome<Self::Output> {
         ThreadState::highlight_with_tree_sitter(|highlighter| {
             let iter_res = {
                 highlighter.highlight(
@@ -58,7 +64,7 @@ impl Processor for SpansProcessor {
                 if let Ok(evt) = item {
                     match (evt, active_index) {
                         (HighlightEvent::Source { start, end }, Some(active)) => {
-                            spans.push((active, start, end))
+                            spans.push( Span { name_index: active, start, end });
                         }
                         (HighlightEvent::HighlightStart(highlight), None) => {
                             active_index = Some(highlight.0)
@@ -79,7 +85,7 @@ impl Processor for SpansProcessor {
 
     #[instrument(skip(outputs), fields(count = outputs.len()))]
     fn build_response(
-        outputs: Vec<Outcome<(usize, usize, usize)>>,
+        outputs: Vec<Outcome<Self::Output>>
     ) -> Result<axum::response::Response, FatalError> {
         ThreadState::build_flatbuffers(|mut builder| {
             builder.reset();
@@ -95,9 +101,9 @@ impl Processor for SpansProcessor {
                                     spans::Span::create(
                                         &mut builder,
                                         &spans::SpanArgs {
-                                            index: line.0 as u16,
-                                            start: line.1 as u64,
-                                            end: line.2 as u64,
+                                            index: line.name_index as u16,
+                                            start: line.start as u64,
+                                            end: line.end as u64,
                                         },
                                     )
                                 })

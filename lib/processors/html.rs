@@ -18,7 +18,7 @@ use super::{Outcome, Processor};
 pub struct HtmlProcessor;
 
 impl Processor for HtmlProcessor {
-    type Output = String;
+    type Output = Vec<String>;
 
     #[instrument(skip(language, contents, cancellation_flag))]
     fn process(
@@ -28,7 +28,7 @@ impl Processor for HtmlProcessor {
         contents: Bytes,
         include_injections: bool,
         cancellation_flag: Arc<AtomicUsize>,
-    ) -> Outcome<String> {
+    ) -> Outcome<Self::Output> {
         let result = ThreadState::highlight_with_tree_sitter(|highlighter| {
             let iter = {
                 highlighter.highlight(
@@ -73,7 +73,7 @@ impl Processor for HtmlProcessor {
 
     #[instrument(skip(outputs), fields(count = outputs.len()))]
     fn build_response(
-        outputs: Vec<Outcome<String>>,
+        outputs: Vec<Outcome<Self::Output>>,
     ) -> Result<axum::response::Response, FatalError> {
         ThreadState::build_flatbuffers(|mut builder| {
             builder.reset();
