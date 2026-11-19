@@ -111,8 +111,10 @@ pub async fn generic_handler<P: Processor>(
                 let filename_for_join_error = filename.clone();
                 let filename_for_timeout = filename.clone();
 
-                // Spawn a blocking task for highlighting this file
+                // Spawn a blocking task for highlighting this file, with a timeout channel so we don't count waiting as part of the timeout
+                let (start, gate) = tokio::sync::oneshot::channel::<()>();
                 let task = tokio::task::spawn_blocking(move || {
+                    let _ = start.send(());
                     P::process(
                         ident,
                         filename,
@@ -131,6 +133,7 @@ pub async fn generic_handler<P: Processor>(
                 });
 
                 // Run the task with the specified timeout
+                let _ = gate.await;
                 tokio::time::timeout(timeout, task)
                     .await
                     .unwrap_or_else(|_elapsed| {
