@@ -76,7 +76,6 @@ pub async fn generic_handler<P: Processor>(
     if timeout > state.max_per_file_timeout {
         Err(FatalError::TimeoutTooLarge(state.max_per_file_timeout))?
     }
-    let timeout_flag: Arc<AtomicUsize> = Arc::default();
     let files = request.files().unwrap_or_default();
     tracing::Span::current().record("num_files", files.len());
     tracing::Span::current().record("timeout_ms", timeout_ms);
@@ -90,7 +89,7 @@ pub async fn generic_handler<P: Processor>(
             let ident = file.ident();
             let filename: Arc<str> = file.filename().unwrap_or_default().into();
             let body = body.clone(); // not a full memory copy, Bytes has zero-cost clone()
-            let timeout_flag = timeout_flag.clone();
+            let timeout_flag: Arc<AtomicUsize> = Arc::default();
             let include_injections = file.include_injections();
 
             async move {
