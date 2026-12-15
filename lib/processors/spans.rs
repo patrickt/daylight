@@ -69,9 +69,11 @@ impl Processor for SpansProcessor {
                         (HighlightEvent::HighlightStart(highlight), None) => {
                             active_indices.push(highlight.0);
                         }
-                        (HighlightEvent::HighlightEnd, None) => { active_indices.pop(); },
+                        (HighlightEvent::HighlightEnd, Some(_)) => { active_indices.pop(); },
                         _ => tracing::warn!("Unexpected event {evt:?} with indices {active_indices:?}"),
                     }
+                } else {
+                    tracing::warn!("Error found in a HighlightEvent that shouldn't be there: {item:?}");
                 }
             }
             Outcome::Success {
