@@ -1,8 +1,8 @@
 use std::{fmt::Write, sync::LazyLock};
 
-use crate::{languages, thread_locals::ThreadState};
 use super::{Outcome, Processor};
 use crate::daylight_generated::daylight::ansi;
+use crate::{languages, thread_locals::ThreadState};
 
 use anstyle::{AnsiColor, Style};
 use axum::response::IntoResponse;
@@ -19,7 +19,7 @@ mod colors {
 }
 
 static STYLES: LazyLock<[Style; languages::ALL_HIGHLIGHT_NAMES.len()]> =
-  LazyLock::new(|| languages::ALL_HIGHLIGHT_NAMES.map(style_for));
+    LazyLock::new(|| languages::ALL_HIGHLIGHT_NAMES.map(style_for));
 
 fn style_for(name: &str) -> Style {
     match name {
@@ -97,7 +97,8 @@ impl Processor for AnsiProcessor {
                         let style = style_stack.last().unwrap();
                         // We know this is valid UTF-8, if we got this far.
                         let chunk = unsafe { str::from_utf8_unchecked(&contents[start..end]) };
-                        write!(&mut results, "{}{}{:#}", style, chunk, style).expect("unexpected anstyle failure shold never happen")
+                        write!(&mut results, "{}{}{:#}", style, chunk, style)
+                            .expect("unexpected anstyle failure shold never happen")
                     }
                     HighlightEvent::HighlightStart(highlight) => {
                         style_stack.push(lookup_color(highlight));
