@@ -5,7 +5,7 @@ use crate::daylight_generated::daylight::common::{self};
 use crate::daylight_generated::daylight::html;
 use crate::errors::{FatalError, NonFatalError};
 use crate::languages;
-use crate::processors::{HtmlProcessor, Processor, SpansProcessor, AnsiProcessor, Outcome};
+use crate::processors::{AnsiProcessor, HtmlProcessor, Outcome, Processor, SpansProcessor};
 
 use axum::{
     body::Bytes,
@@ -89,7 +89,6 @@ pub async fn generic_handler<P: Processor>(
             let ident = file.ident();
             let filename: Arc<str> = file.filename().unwrap_or_default().into();
             let body = body.clone(); // not a full memory copy, Bytes has zero-cost clone()
-            let timeout_flag: Arc<AtomicUsize> = Arc::default();
             let include_injections = file.include_injections();
 
             async move {
@@ -105,9 +104,12 @@ pub async fn generic_handler<P: Processor>(
                     return Outcome::failure(ident, filename, None, NonFatalError::InvalidLanguage);
                 };
 
-                // Clones are needed for error handling paths (but are cheap, because these are Arcs).
-                let cancellation_flag = timeout_flag.clone();
+                let cancellation_flag: Arc<AtomicUsize> = Arc::default();
                 let cancellation_flag_for_timeout = cancellation_flag.clone();
+                // account for client hangup
+                let _cancel_on_drop = scopeguard::guard(cancellation_flag.clone(), |flag| {
+                    flag.store(1, Ordering::SeqCst);
+                });
                 let filename_for_join_error = filename.clone();
                 let filename_for_timeout = filename.clone();
 
@@ -140,7 +142,12 @@ pub async fn generic_handler<P: Processor>(
                         // Timeout occurred - set the cancellation flag so inflight tree-sitter-side tasks
                         // know that they should cancel and return.
                         cancellation_flag_for_timeout.store(1, Ordering::SeqCst);
-                        Outcome::failure(ident, filename_for_timeout, language_ptr, NonFatalError::TimedOut)
+                        Outcome::failure(
+                            ident,
+                            filename_for_timeout,
+                            language_ptr,
+                            NonFatalError::TimedOut,
+                        )
                     })
             }
         })

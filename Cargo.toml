@@ -69,6 +69,7 @@ tree-sitter-rust = "0.24.0"
 tree-sitter-typescript = "0.23.2"
 tree-sitter-highlight = "0.25.10"
 anstyle = "1.0.13"
+scopeguard = "1.2.0"
 
 [dev-dependencies]
 quickcheck = "1"

@@ -1430,7 +1430,7 @@ pub mod ansi {
 pub enum RequestOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
-/// A request to highlight documents returning only byte spans and the class
+/// A request to highlight documents returning ANSI-styled text and the class
 /// of the captured highlighting group.
 pub struct Request<'a> {
   pub _tab: flatbuffers::Table<'a>,
@@ -1643,7 +1643,7 @@ impl core::fmt::Debug for Response<'_> {
 pub enum DocumentOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
-/// A document for span-based highlighting.
+/// A document for ANSI-based highlighting.
 pub struct Document<'a> {
   pub _tab: flatbuffers::Table<'a>,
 }
@@ -1709,7 +1709,7 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<super::common::Language>(Document::VT_LANGUAGE, Some(super::common::Language::Unspecified)).unwrap()}
   }
-  /// The occurrences of highlighting within the passed document.
+  /// A string with file contents  ANSI escapes
   #[inline]
   pub fn contents(&self) -> Option<&'a str> {
     // Safety:
