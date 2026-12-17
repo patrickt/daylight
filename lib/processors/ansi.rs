@@ -8,6 +8,7 @@ use anstyle::{AnsiColor, Style};
 use axum::response::IntoResponse;
 use bytes::Bytes;
 use http::StatusCode;
+use tracing::instrument;
 use tree_sitter_highlight as ts;
 
 pub struct AnsiProcessor;
@@ -51,6 +52,7 @@ fn lookup_color(hl: ts::Highlight) -> &'static anstyle::Style {
 impl Processor for AnsiProcessor {
     type Output = String;
 
+    #[instrument(skip(language, contents, cancellation_flag))]
     fn process(
         ident: u16,
         filename: std::sync::Arc<str>,
@@ -114,6 +116,7 @@ impl Processor for AnsiProcessor {
         })
     }
 
+    #[instrument(skip(outputs), fields(count = outputs.len()))]
     fn build_response(
         outputs: Vec<Outcome<Self::Output>>,
     ) -> Result<axum::response::Response, crate::errors::FatalError> {
