@@ -61,19 +61,19 @@ impl Processor for SpansProcessor {
             let mut active_indices: Vec<usize> = vec![];
             use ts::HighlightEvent;
             for item in iter {
-                if let Ok(evt) = item {
-                    match (evt, active_indices.first()) {
-                        (HighlightEvent::Source { start, end }, Some(active)) => {
-                            spans.push( Span { name_index: *active, start, end });
-                        }
-                        (HighlightEvent::HighlightStart(highlight), None) => {
-                            active_indices.push(highlight.0);
-                        }
-                        (HighlightEvent::HighlightEnd, Some(_)) => { active_indices.pop(); },
-                        _ => tracing::warn!("Unexpected event {evt:?} with indices {active_indices:?}"),
+                let evt = match item {
+                    Ok(evt) => evt,
+                    Err(e) => return Outcome::failure(ident, filename, Some(language), e.into()),
+                };
+                match (evt, active_indices.first()) {
+                    (HighlightEvent::Source { start, end }, Some(active)) => {
+                        spans.push( Span { name_index: *active, start, end });
                     }
-                } else {
-                    tracing::warn!("Error found in a HighlightEvent that shouldn't be there: {item:?}");
+                    (HighlightEvent::HighlightStart(highlight), None) => {
+                        active_indices.push(highlight.0);
+                    }
+                    (HighlightEvent::HighlightEnd, Some(_)) => { active_indices.pop(); },
+                    _ => tracing::warn!("Unexpected event {evt:?} with indices {active_indices:?}"),
                 }
             }
             Outcome::Success {
