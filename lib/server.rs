@@ -52,7 +52,7 @@ fn file_contents(file: &common::File<'_>, body: &Bytes) -> Result<Bytes, NonFata
 }
 
 /// Generic handler that processes files using a specific Processor implementation.
-// #[instrument(err, skip(state, body), fields(num_files, timeout_ms, request_size = body.len()))]
+#[instrument(err, skip(state, body), fields(num_files, timeout_ms, request_size = body.len()))]
 pub async fn generic_handler<P: Processor>(
     extract::State(state): extract::State<Server>,
     body: Bytes,
@@ -80,13 +80,13 @@ pub async fn generic_handler<P: Processor>(
         .map(|file| {
             let ident = file.ident();
             let filename: &str = file.filename().unwrap_or_default();
-            let body = body.clone(); // not a full memory copy, Bytes has zero-cost clone()
+            let body = &body;
             let include_injections = file.include_injections();
 
             async move {
                 let language_ptr: Option<languages::SharedConfig> =
                     resolve_language(&file, filename);
-                let contents = match file_contents(&file, &body)
+                let contents = match file_contents(&file, body)
                 {
                     Ok(ok) => ok,
                     Err(reason) => {
