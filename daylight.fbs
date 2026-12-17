@@ -128,7 +128,7 @@ table Document {
 
 namespace daylight.ansi;
 
-/// A request to highlight documents returning only byte spans and the class
+/// A request to highlight documents returning ANSI-styled text and the class
 /// of the captured highlighting group.
 table Request {
   files: [daylight.common.File];
@@ -139,7 +139,7 @@ table Response {
   documents: [Document];
 }
 
-/// A document for span-based highlighting.
+/// A document for ANSI-based highlighting.
 table Document {
   /// A unique numeric identifier used to correlate files in a request with files in a response.
   /// Often this will be an array index. If two files are passed with the same ident, the behavior
@@ -150,7 +150,7 @@ table Document {
   filename: string;
   /// The language used to parse and highlight this file.
   language: daylight.common.Language;
-  /// The occurrences of highlighting within the passed document.
+  /// A string with file contents  ANSI escapes
   contents: string;
   /// The error associated with this document,
   error_code: daylight.common.ErrorCode;
