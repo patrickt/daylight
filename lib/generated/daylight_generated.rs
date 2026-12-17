@@ -1430,8 +1430,7 @@ pub mod ansi {
 pub enum RequestOffset {}
 #[derive(Copy, Clone, PartialEq)]
 
-/// A request to highlight documents returning ANSI-styled text and the class
-/// of the captured highlighting group.
+/// A request to highlight documents returning ANSI-styled text.
 pub struct Request<'a> {
   pub _tab: flatbuffers::Table<'a>,
 }
@@ -1709,7 +1708,7 @@ impl<'a> Document<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<super::common::Language>(Document::VT_LANGUAGE, Some(super::common::Language::Unspecified)).unwrap()}
   }
-  /// A string with file contents  ANSI escapes
+  /// A string with file contents with ANSI escapes
   #[inline]
   pub fn contents(&self) -> Option<&'a str> {
     // Safety:

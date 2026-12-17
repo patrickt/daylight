@@ -128,8 +128,7 @@ table Document {
 
 namespace daylight.ansi;
 
-/// A request to highlight documents returning ANSI-styled text and the class
-/// of the captured highlighting group.
+/// A request to highlight documents returning ANSI-styled text.
 table Request {
   files: [daylight.common.File];
   timeout_ms: uint64;
@@ -150,7 +149,7 @@ table Document {
   filename: string;
   /// The language used to parse and highlight this file.
   language: daylight.common.Language;
-  /// A string with file contents  ANSI escapes
+  /// A string with file contents with ANSI escapes
   contents: string;
   /// The error associated with this document,
   error_code: daylight.common.ErrorCode;

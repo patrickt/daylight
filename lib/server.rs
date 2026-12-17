@@ -114,8 +114,17 @@ pub async fn generic_handler<P: Processor>(
 
                 // Spawn a blocking task for highlighting this file, with a timeout channel so we don't count waiting as part of the timeout
                 let (start, gate) = tokio::sync::oneshot::channel::<()>();
+                let filename_for_cancel = filename_for_timeout.clone();
                 let task = tokio::task::spawn_blocking(move || {
                     let _ = start.send(());
+                    if cancellation_flag.load(Ordering::SeqCst) != 0 {
+                        return Outcome::failure(
+                            ident,
+                            filename_for_cancel,
+                            Some(language),
+                            NonFatalError::Cancelled,
+                        );
+                    }
                     P::process(
                         ident,
                         filename,
