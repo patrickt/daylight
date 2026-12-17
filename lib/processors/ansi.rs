@@ -64,10 +64,7 @@ impl Processor for AnsiProcessor {
                             let style = style_stack.last().unwrap();
                             // We know this is valid UTF-8, if we got this far.
                             let chunk = unsafe { str::from_utf8_unchecked(&contents[start..end]) };
-                            match write!(&mut results, "{}{}{:#}", style, chunk, style) {
-                                Ok(()) => (),
-                                Err(_) => return Outcome::failure(ident, filename, Some(language), NonFatalError::UnknownError)
-                            }
+                            write!(&mut results, "{}{}{:#}", style, chunk, style).expect("unexpected anstyle failure shold never happen")
                         }
                         HighlightEvent::HighlightStart(highlight) => {
                             style_stack.push(lookup_color(highlight));
