@@ -1,9 +1,10 @@
-use std::fmt::Write;
+use std::{fmt::Write, sync::LazyLock};
 
-use crate::{errors::NonFatalError, languages, thread_locals::ThreadState};
+use crate::{languages, thread_locals::ThreadState};
 use super::{Outcome, Processor};
 use crate::daylight_generated::daylight::ansi;
 
+use anstyle::{AnsiColor, Style};
 use axum::response::IntoResponse;
 use bytes::Bytes;
 use http::StatusCode;
@@ -16,8 +17,35 @@ mod colors {
     // pub const BOLD: anstyle::Style = UNSTYLED.bold();
 }
 
-fn lookup_color(_hl: ts::Highlight) -> &'static anstyle::Style {
-    todo!()
+static STYLES: LazyLock<[Style; languages::ALL_HIGHLIGHT_NAMES.len()]> =
+  LazyLock::new(|| languages::ALL_HIGHLIGHT_NAMES.map(style_for));
+
+fn style_for(name: &str) -> Style {
+    match name {
+        "comment" => AnsiColor::BrightBlack.on_default().italic(),
+        "keyword" | "include" => AnsiColor::Magenta.on_default(),
+        "string" => AnsiColor::Green.on_default(),
+        "escape" | "string.escape" => AnsiColor::Cyan.on_default(),
+        "string.special" => AnsiColor::Yellow.on_default(),
+        "number" | "constant" => AnsiColor::Red.on_default(),
+        "function" => AnsiColor::Blue.on_default(),
+        "function.macro" => AnsiColor::Cyan.on_default(),
+        "type" | "constructor" | "module" => AnsiColor::Yellow.on_default(),
+        "attribute" | "label" => AnsiColor::Cyan.on_default(),
+        "tag" => AnsiColor::Blue.on_default(),
+        "tag.error" => AnsiColor::Red.on_default().underline(),
+        "variable.builtin" => AnsiColor::Red.on_default().italic(),
+        // variable, variable.parameter, operator, punctuation.*, delimiter,
+        // property, embedded: plain
+        _ => match name.rsplit_once('.') {
+            Some((parent, _)) => style_for(parent),
+            None => Style::new(),
+        },
+    }
+}
+
+fn lookup_color(hl: ts::Highlight) -> &'static anstyle::Style {
+    STYLES.get(hl.0).unwrap_or(&colors::UNSTYLED)
 }
 
 impl Processor for AnsiProcessor {
@@ -58,20 +86,22 @@ impl Processor for AnsiProcessor {
             let mut results = String::with_capacity(contents.len());
             let mut style_stack = vec![&colors::UNSTYLED];
             for item in iter {
-                if let Ok(evt) = item {
-                    match evt {
-                        HighlightEvent::Source { start, end } => {
-                            let style = style_stack.last().unwrap();
-                            // We know this is valid UTF-8, if we got this far.
-                            let chunk = unsafe { str::from_utf8_unchecked(&contents[start..end]) };
-                            write!(&mut results, "{}{}{:#}", style, chunk, style).expect("unexpected anstyle failure shold never happen")
-                        }
-                        HighlightEvent::HighlightStart(highlight) => {
-                            style_stack.push(lookup_color(highlight));
-                        }
-                        HighlightEvent::HighlightEnd => {
-                            style_stack.pop();
-                        }
+                let evt = match item {
+                    Ok(evt) => evt,
+                    Err(e) => return Outcome::failure(ident, filename, Some(language), e.into()),
+                };
+                match evt {
+                    HighlightEvent::Source { start, end } => {
+                        let style = style_stack.last().unwrap();
+                        // We know this is valid UTF-8, if we got this far.
+                        let chunk = unsafe { str::from_utf8_unchecked(&contents[start..end]) };
+                        write!(&mut results, "{}{}{:#}", style, chunk, style).expect("unexpected anstyle failure shold never happen")
+                    }
+                    HighlightEvent::HighlightStart(highlight) => {
+                        style_stack.push(lookup_color(highlight));
+                    }
+                    HighlightEvent::HighlightEnd => {
+                        style_stack.pop();
                     }
                 }
             }
