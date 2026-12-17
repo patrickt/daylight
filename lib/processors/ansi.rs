@@ -1,7 +1,10 @@
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use std::{fmt::Write, sync::LazyLock};
 
 use super::{Outcome, Processor};
 use crate::daylight_generated::daylight::ansi;
+use crate::errors::NonFatalError;
 use crate::{languages, thread_locals::ThreadState};
 
 use anstyle::{AnsiColor, Style};
@@ -54,13 +57,11 @@ impl Processor for AnsiProcessor {
 
     #[instrument(skip(language, contents, cancellation_flag))]
     fn process(
-        ident: u16,
-        filename: std::sync::Arc<str>,
-        language: crate::languages::SharedConfig,
-        contents: bytes::Bytes,
+        language: languages::SharedConfig,
+        contents: Bytes,
         include_injections: bool,
-        cancellation_flag: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-    ) -> Outcome<Self::Output> {
+        cancellation_flag: Arc<AtomicUsize>,
+    ) -> Result<Self::Output, NonFatalError> {
         ThreadState::highlight_with_tree_sitter(|highlighter| {
             let iter_res = {
                 highlighter.highlight(
@@ -80,7 +81,7 @@ impl Processor for AnsiProcessor {
             let iter = match iter_res {
                 Ok(iter) => iter,
                 Err(e) => {
-                    return Outcome::failure(ident, filename, Some(language), e.into());
+                    return Err(e.into());
                 }
             };
 
@@ -90,7 +91,9 @@ impl Processor for AnsiProcessor {
             for item in iter {
                 let evt = match item {
                     Ok(evt) => evt,
-                    Err(e) => return Outcome::failure(ident, filename, Some(language), e.into()),
+                    Err(e) => {
+                        return Err(e.into());
+                    }
                 };
                 match evt {
                     HighlightEvent::Source { start, end } => {
@@ -108,12 +111,7 @@ impl Processor for AnsiProcessor {
                     }
                 }
             }
-            Outcome::Success {
-                ident,
-                filename,
-                language,
-                contents: results,
-            }
+            Ok(results)
         })
     }
 
@@ -126,9 +124,9 @@ impl Processor for AnsiProcessor {
             let documents = outputs
                 .into_iter()
                 .map(|doc| {
-                    let filename = builder.create_string(doc.filename());
-                    let contents = match doc {
-                        Outcome::Success { ref contents, .. } => {
+                    let filename = builder.create_string(doc.filename);
+                    let contents = match doc.result {
+                        Ok(ref contents) => {
                             Some(builder.create_string(&contents))
                         }
                         _ => None,
@@ -136,7 +134,7 @@ impl Processor for AnsiProcessor {
                     ansi::Document::create(
                         &mut builder,
                         &ansi::DocumentArgs {
-                            ident: doc.ident(),
+                            ident: doc.ident,
                             filename: Some(filename),
                             language: doc.language(),
                             contents,

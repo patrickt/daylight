@@ -14,7 +14,7 @@ use axum::{
     Router,
 };
 use futures::stream::FuturesUnordered;
-use futures::{FutureExt, StreamExt};
+use futures::StreamExt;
 use http::Request;
 use tokio::time::Duration;
 use tower_http::request_id::RequestId;
@@ -30,37 +30,29 @@ pub struct Server {
     pub max_per_file_timeout: Duration,
 }
 
-/// Try slicing out contents of a file from a request body, without making copies.
-#[instrument(err, skip(file, body, language))]
-fn prepare_file_contents(
-    file: &common::File<'_>,
-    body: Bytes,
-    filename: Arc<str>,
-    // Sent by reference to avoid writing Result<(Bytes, Language), (NonFatalError, Language)>.
-    language: &mut Option<languages::SharedConfig>,
-) -> Result<Bytes, NonFatalError> {
-    *language = if file.language() == common::Language::Unspecified {
-        languages::from_path(std::path::Path::new(filename.as_ref()))
+pub fn resolve_language(file: &common::File, filename: &str) -> Option<languages::SharedConfig> {
+    if file.language() == common::Language::Unspecified {
+        languages::from_path(std::path::Path::new(filename))
     } else {
         file.language().try_into().ok()
-    };
-
-    if language.is_none() {
-        Err(NonFatalError::InvalidLanguage)?
-    } else if file.contents().is_none_or(|s| s.is_empty()) {
-        Err(NonFatalError::EmptyFile)?
-    } else if file.contents().unwrap().bytes().len() > MAX_FILE_SIZE {
-        Err(NonFatalError::FileTooLarge)?
     }
+}
 
-    let slice = file.contents().unwrap().bytes();
-    let offset = slice.as_ptr() as usize - body.as_ptr() as usize;
-    let contents = body.slice(offset..offset + slice.len());
-    Ok(contents)
+/// Try slicing out contents of a file from a request body, without making copies.
+fn file_contents(file: &common::File<'_>, body: &Bytes) -> Result<Bytes, NonFatalError> {
+    let slice = file
+        .contents()
+        .map(|c| c.bytes())
+        .filter(|b| !b.is_empty())
+        .ok_or(NonFatalError::EmptyFile)?;
+    if slice.len() > MAX_FILE_SIZE {
+        return Err(NonFatalError::FileTooLarge);
+    }
+    Ok(body.slice_ref(slice))
 }
 
 /// Generic handler that processes files using a specific Processor implementation.
-#[instrument(err, skip(state, body), fields(num_files, timeout_ms, request_size = body.len()))]
+// #[instrument(err, skip(state, body), fields(num_files, timeout_ms, request_size = body.len()))]
 pub async fn generic_handler<P: Processor>(
     extract::State(state): extract::State<Server>,
     body: Bytes,
@@ -87,19 +79,25 @@ pub async fn generic_handler<P: Processor>(
         .iter()
         .map(|file| {
             let ident = file.ident();
-            let filename: Arc<str> = file.filename().unwrap_or_default().into();
+            let filename: &str = file.filename().unwrap_or_default();
             let body = body.clone(); // not a full memory copy, Bytes has zero-cost clone()
             let include_injections = file.include_injections();
 
             async move {
-                let mut language_ptr: Option<languages::SharedConfig> = None;
-                let contents =
-                    match prepare_file_contents(&file, body, filename.clone(), &mut language_ptr) {
-                        Ok(ok) => ok,
-                        Err(reason) => {
-                            return Outcome::failure(ident, filename, language_ptr, reason);
-                        }
-                    };
+                let language_ptr: Option<languages::SharedConfig> =
+                    resolve_language(&file, filename);
+                let contents = match file_contents(&file, &body)
+                {
+                    Ok(ok) => ok,
+                    Err(reason) => {
+                        return Outcome {
+                            ident,
+                            filename,
+                            language: language_ptr,
+                            result: Err(reason),
+                        };
+                    }
+                };
                 let Some(language) = language_ptr else {
                     return Outcome::failure(ident, filename, None, NonFatalError::InvalidLanguage);
                 };
@@ -109,51 +107,34 @@ pub async fn generic_handler<P: Processor>(
                 let _cancel_on_drop = scopeguard::guard(cancellation_flag.clone(), |flag| {
                     flag.store(1, Ordering::SeqCst);
                 });
-                let filename_for_join_error = filename.clone();
-                let filename_for_timeout = filename.clone();
 
                 // Spawn a blocking task for highlighting this file, with a timeout channel so we don't count waiting as part of the timeout
                 let (start, gate) = tokio::sync::oneshot::channel::<()>();
-                let filename_for_cancel = filename_for_timeout.clone();
                 let task = tokio::task::spawn_blocking(move || {
                     let _ = start.send(());
                     if cancellation_flag.load(Ordering::SeqCst) != 0 {
-                        return Outcome::failure(
-                            ident,
-                            filename_for_cancel,
-                            Some(language),
-                            NonFatalError::Cancelled,
-                        );
+                        return Err(NonFatalError::Cancelled);
                     }
-                    P::process(
-                        ident,
-                        filename,
-                        language,
-                        contents,
-                        include_injections,
-                        cancellation_flag,
-                    )
-                })
-                .map(move |t| {
-                    // Thread-join errors are unlikely but possible
-                    t.map_err(NonFatalError::from).unwrap_or_else(|reason| {
-                        tracing::warn!("Join error encountered, this is upsetting: {reason}");
-                        Outcome::failure(ident, filename_for_join_error, Some(language), reason)
-                    })
+                    P::process(language, contents, include_injections, cancellation_flag)
                 });
 
                 // Run the task with the specified timeout
                 let _ = gate.await;
-                tokio::time::timeout(timeout, task)
-                    .await
-                    .unwrap_or_else(|_elapsed| {
-                        Outcome::failure(
-                            ident,
-                            filename_for_timeout,
-                            language_ptr,
-                            NonFatalError::TimedOut,
-                        )
-                    })
+                let result = match tokio::time::timeout(timeout, task).await {
+                    Ok(Ok(result)) => result,
+                    Ok(Err(join_error)) => {
+                        tracing::warn!("Join error encountered, this is upsetting: {join_error}");
+                        Err(join_error.into())
+                    }
+                    Err(_elapsed) => Err(NonFatalError::TimedOut),
+                };
+
+                Outcome {
+                    ident,
+                    filename,
+                    language: Some(language),
+                    result,
+                }
             }
         })
         .collect::<FuturesUnordered<_>>();

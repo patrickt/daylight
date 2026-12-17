@@ -8,7 +8,7 @@ use tracing::instrument;
 use tree_sitter_highlight as ts;
 
 use crate::daylight_generated::daylight::spans;
-use crate::errors::FatalError;
+use crate::errors::{FatalError, NonFatalError};
 use crate::languages::{self, ALL_HIGHLIGHT_NAMES};
 use crate::thread_locals::ThreadState;
 
@@ -27,15 +27,13 @@ impl Processor for SpansProcessor {
     type Output = Vec<Span>;
 
     fn process(
-        ident: u16,
-        filename: Arc<str>,
         language: languages::SharedConfig,
         contents: Bytes,
         include_injections: bool,
         cancellation_flag: Arc<AtomicUsize>,
-    ) -> Outcome<Self::Output> {
+    ) -> Result<Self::Output, NonFatalError> {
         ThreadState::highlight_with_tree_sitter(|highlighter| {
-            let iter_res = {
+            let iter = {
                 highlighter.highlight(
                     &language.ts_config,
                     &contents,
@@ -48,14 +46,7 @@ impl Processor for SpansProcessor {
                         }
                     },
                 )
-            };
-
-            let iter = match iter_res {
-                Ok(iter) => iter,
-                Err(e) => {
-                    return Outcome::failure(ident, filename, None, e.into());
-                }
-            };
+            }.map_err(NonFatalError::from)?;
 
             let mut spans = vec![];
             let mut active_indices: Vec<usize> = vec![];
@@ -63,7 +54,7 @@ impl Processor for SpansProcessor {
             for item in iter {
                 let evt = match item {
                     Ok(evt) => evt,
-                    Err(e) => return Outcome::failure(ident, filename, Some(language), e.into()),
+                    Err(e) => return Err(e.into())
                 };
                 match (evt, active_indices.first()) {
                     (HighlightEvent::Source { start, end }, Some(active)) => {
@@ -76,12 +67,7 @@ impl Processor for SpansProcessor {
                     _ => tracing::warn!("Unexpected event {evt:?} with indices {active_indices:?}"),
                 }
             }
-            Outcome::Success {
-                ident,
-                filename,
-                language,
-                contents: spans,
-            }
+            Ok(spans)
         })
     }
 
@@ -94,9 +80,9 @@ impl Processor for SpansProcessor {
             let documents = outputs
                 .into_iter()
                 .map(|doc| {
-                    let filename = builder.create_string(doc.filename());
-                    let spans = match doc {
-                        Outcome::Success { ref contents, .. } => {
+                    let filename = builder.create_string(doc.filename);
+                    let spans = match doc.result {
+                        Ok(ref contents) => {
                             let line_offsets: Vec<_> = contents
                                 .into_iter()
                                 .map(|line| {
@@ -117,7 +103,7 @@ impl Processor for SpansProcessor {
                     spans::Document::create(
                         &mut builder,
                         &spans::DocumentArgs {
-                            ident: doc.ident(),
+                            ident: doc.ident,
                             filename: Some(filename),
                             language: doc.language(),
                             spans,

@@ -22,14 +22,12 @@ impl Processor for HtmlProcessor {
 
     #[instrument(skip(language, contents, cancellation_flag))]
     fn process(
-        ident: u16,
-        filename: Arc<str>,
         language: languages::SharedConfig,
         contents: Bytes,
         include_injections: bool,
         cancellation_flag: Arc<AtomicUsize>,
-    ) -> Outcome<Self::Output> {
-        let result = ThreadState::highlight_with_tree_sitter(|highlighter| {
+    ) -> Result<Self::Output, NonFatalError> {
+        ThreadState::highlight_with_tree_sitter(|highlighter| {
             let iter = {
                 highlighter.highlight(
                     &language.ts_config,
@@ -56,19 +54,7 @@ impl Processor for HtmlProcessor {
                 Ok(renderer.lines().map(String::from).collect())
             })
         })
-        .map_err(|e: ts::Error| NonFatalError::from(e));
-
-        match result {
-            Ok(lines) => Outcome::Success {
-                ident,
-                filename,
-                language,
-                contents: lines,
-            },
-            Err(err) => {
-                Outcome::failure(ident, filename, Some(language), NonFatalError::from(err))
-            }
-        }
+        .map_err(|e: ts::Error| NonFatalError::from(e))
     }
 
     #[instrument(skip(outputs), fields(count = outputs.len()))]
@@ -80,9 +66,9 @@ impl Processor for HtmlProcessor {
             let documents = outputs
                 .into_iter()
                 .map(|doc| {
-                    let filename = builder.create_string(doc.filename());
-                    let lines = match doc {
-                        Outcome::Success { ref contents, .. } => {
+                    let filename = builder.create_string(doc.filename);
+                    let lines = match doc.result {
+                        Ok(ref contents) => {
                             let line_offsets: Vec<_> = contents
                                 .into_iter()
                                 .map(|line| builder.create_string(line))
@@ -94,7 +80,7 @@ impl Processor for HtmlProcessor {
                     html::Document::create(
                         &mut builder,
                         &html::DocumentArgs {
-                            ident: doc.ident(),
+                            ident: doc.ident,
                             filename: Some(filename),
                             language: doc.language(),
                             lines,
