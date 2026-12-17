@@ -105,8 +105,7 @@ pub async fn generic_handler<P: Processor>(
                 };
 
                 let cancellation_flag: Arc<AtomicUsize> = Arc::default();
-                let cancellation_flag_for_timeout = cancellation_flag.clone();
-                // account for client hangup
+                // account for client hangup or timeout
                 let _cancel_on_drop = scopeguard::guard(cancellation_flag.clone(), |flag| {
                     flag.store(1, Ordering::SeqCst);
                 });
@@ -139,9 +138,6 @@ pub async fn generic_handler<P: Processor>(
                 tokio::time::timeout(timeout, task)
                     .await
                     .unwrap_or_else(|_elapsed| {
-                        // Timeout occurred - set the cancellation flag so inflight tree-sitter-side tasks
-                        // know that they should cancel and return.
-                        cancellation_flag_for_timeout.store(1, Ordering::SeqCst);
                         Outcome::failure(
                             ident,
                             filename_for_timeout,
